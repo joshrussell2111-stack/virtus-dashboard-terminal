@@ -1,0 +1,767 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MISSION_CONTROL://VIRTUS_TERMINAL</title>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --neon-green: #00ff41;
+            --neon-cyan: #00ffff;
+            --neon-pink: #ff00ff;
+            --neon-yellow: #ffff00;
+            --neon-purple: #bf00ff;
+            --bg-dark: #0a0e27;
+            --bg-darker: #050812;
+            --terminal-green: #00ff41;
+            --text-dim: #4a5568;
+            --glow-green: rgba(0, 255, 65, 0.5);
+            --glow-cyan: rgba(0, 255, 255, 0.5);
+        }
+
+        @keyframes flicker {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.95; }
+        }
+
+        @keyframes scan-line {
+            0% { transform: translateY(-100%); }
+            100% { transform: translateY(100vh); }
+        }
+
+        @keyframes glow-pulse {
+            0%, 100% { box-shadow: 0 0 5px var(--glow-green), 0 0 10px var(--glow-green); }
+            50% { box-shadow: 0 0 10px var(--glow-green), 0 0 20px var(--glow-green), 0 0 30px var(--glow-green); }
+        }
+
+        @keyframes cursor-blink {
+            0%, 49% { opacity: 1; }
+            50%, 100% { opacity: 0; }
+        }
+
+        body {
+            font-family: 'JetBrains Mono', 'Share Tech Mono', monospace;
+            background: var(--bg-darker);
+            color: var(--terminal-green);
+            min-height: 100vh;
+            position: relative;
+            overflow-x: hidden;
+        }
+
+        body::before {
+            content: '';
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: 
+                repeating-linear-gradient(
+                    0deg,
+                    rgba(0, 255, 65, 0.03) 0px,
+                    transparent 2px,
+                    transparent 4px
+                );
+            pointer-events: none;
+            animation: flicker 0.15s infinite;
+            z-index: 999;
+        }
+
+        .scan-line {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 2px;
+            background: linear-gradient(transparent, var(--terminal-green), transparent);
+            opacity: 0.1;
+            animation: scan-line 8s linear infinite;
+            pointer-events: none;
+            z-index: 998;
+        }
+
+        .container {
+            padding: 20px;
+            max-width: 1600px;
+            margin: 0 auto;
+        }
+
+        .terminal-header {
+            background: rgba(0, 0, 0, 0.6);
+            border: 1px solid var(--terminal-green);
+            box-shadow: 0 0 10px var(--glow-green);
+            padding: 15px 20px;
+            margin-bottom: 20px;
+            font-family: 'Share Tech Mono', monospace;
+        }
+
+        .terminal-prompt {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 14px;
+            margin-bottom: 10px;
+        }
+
+        .prompt-symbol {
+            color: var(--neon-cyan);
+            text-shadow: 0 0 5px var(--glow-cyan);
+        }
+
+        .prompt-path {
+            color: var(--neon-purple);
+            text-shadow: 0 0 5px rgba(191, 0, 255, 0.5);
+        }
+
+        .cursor {
+            display: inline-block;
+            width: 8px;
+            height: 16px;
+            background: var(--terminal-green);
+            animation: cursor-blink 1s infinite;
+            margin-left: 4px;
+        }
+
+        .system-title {
+            font-size: 28px;
+            font-weight: 700;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            text-shadow: 0 0 10px var(--glow-green), 0 0 20px var(--glow-green);
+        }
+
+        .portfolio-terminal {
+            background: rgba(0, 0, 0, 0.8);
+            border: 2px solid var(--neon-cyan);
+            box-shadow: 0 0 20px var(--glow-cyan), inset 0 0 20px rgba(0, 255, 255, 0.1);
+            padding: 30px;
+            margin-bottom: 20px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .portfolio-terminal::before {
+            content: '';
+            position: absolute;
+            top: -50%;
+            right: -50%;
+            width: 200%;
+            height: 200%;
+            background: radial-gradient(circle, rgba(0, 255, 255, 0.1) 0%, transparent 70%);
+            animation: glow-pulse 3s infinite;
+        }
+
+        .portfolio-label {
+            font-size: 12px;
+            color: var(--neon-cyan);
+            text-transform: uppercase;
+            letter-spacing: 3px;
+            margin-bottom: 10px;
+            text-shadow: 0 0 5px var(--glow-cyan);
+        }
+
+        .portfolio-value {
+            font-size: 56px;
+            font-weight: 700;
+            color: var(--neon-yellow);
+            text-shadow: 0 0 10px rgba(255, 255, 0, 0.8), 0 0 20px rgba(255, 255, 0, 0.4);
+            font-family: 'Share Tech Mono', monospace;
+            position: relative;
+            z-index: 1;
+        }
+
+        .portfolio-change {
+            color: var(--neon-green);
+            font-size: 14px;
+            margin-top: 10px;
+            text-shadow: 0 0 5px var(--glow-green);
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(12, 1fr);
+            gap: 20px;
+        }
+
+        .panel {
+            background: rgba(0, 0, 0, 0.7);
+            border: 1px solid var(--terminal-green);
+            box-shadow: 0 0 15px var(--glow-green);
+            padding: 20px;
+            position: relative;
+        }
+
+        .panel::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 1px;
+            background: linear-gradient(90deg, transparent, var(--terminal-green), transparent);
+        }
+
+        .panel-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 20px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid rgba(0, 255, 65, 0.3);
+        }
+
+        .panel-title {
+            font-size: 16px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            color: var(--neon-cyan);
+            text-shadow: 0 0 5px var(--glow-cyan);
+        }
+
+        .panel-status {
+            font-size: 11px;
+            color: var(--terminal-green);
+            opacity: 0.7;
+        }
+
+        .agents-panel {
+            grid-column: span 8;
+        }
+
+        .agents-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 15px;
+        }
+
+        .agent-terminal {
+            background: rgba(0, 0, 0, 0.5);
+            border: 1px solid var(--terminal-green);
+            padding: 15px;
+            position: relative;
+        }
+
+        .agent-header {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 12px;
+        }
+
+        .agent-icon {
+            width: 40px;
+            height: 40px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            font-size: 16px;
+            border: 2px solid;
+            position: relative;
+        }
+
+        .agent-icon::before {
+            content: '';
+            position: absolute;
+            inset: -4px;
+            border: 1px solid;
+            opacity: 0.3;
+        }
+
+        .agent-icon.pixel {
+            color: var(--neon-purple);
+            border-color: var(--neon-purple);
+            box-shadow: 0 0 10px rgba(191, 0, 255, 0.5);
+        }
+
+        .agent-icon.pixel::before {
+            border-color: var(--neon-purple);
+        }
+
+        .agent-icon.meridian {
+            color: var(--neon-cyan);
+            border-color: var(--neon-cyan);
+            box-shadow: 0 0 10px var(--glow-cyan);
+        }
+
+        .agent-icon.meridian::before {
+            border-color: var(--neon-cyan);
+        }
+
+        .agent-icon.scout {
+            color: var(--neon-yellow);
+            border-color: var(--neon-yellow);
+            box-shadow: 0 0 10px rgba(255, 255, 0, 0.5);
+        }
+
+        .agent-icon.scout::before {
+            border-color: var(--neon-yellow);
+        }
+
+        .agent-icon.aperture {
+            color: var(--neon-pink);
+            border-color: var(--neon-pink);
+            box-shadow: 0 0 10px rgba(255, 0, 255, 0.5);
+        }
+
+        .agent-icon.aperture::before {
+            border-color: var(--neon-pink);
+        }
+
+        .agent-name {
+            font-weight: 600;
+            font-size: 14px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .agent-role {
+            font-size: 11px;
+            color: var(--text-dim);
+            text-transform: uppercase;
+        }
+
+        .agent-status-line {
+            font-size: 11px;
+            color: var(--terminal-green);
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .status-indicator {
+            width: 6px;
+            height: 6px;
+            background: var(--terminal-green);
+            box-shadow: 0 0 10px var(--glow-green);
+            animation: glow-pulse 2s infinite;
+        }
+
+        .agent-metrics {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+            margin-top: 12px;
+            padding-top: 12px;
+            border-top: 1px solid rgba(0, 255, 65, 0.2);
+        }
+
+        .metric {
+            text-align: center;
+        }
+
+        .metric-value {
+            font-weight: 700;
+            font-size: 16px;
+            color: var(--terminal-green);
+        }
+
+        .metric-label {
+            font-size: 9px;
+            color: var(--text-dim);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-top: 2px;
+        }
+
+        .activity-panel {
+            grid-column: span 4;
+        }
+
+        .activity-log {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .log-entry {
+            font-size: 12px;
+            line-height: 1.6;
+            padding: 8px;
+            background: rgba(0, 255, 65, 0.05);
+            border-left: 2px solid var(--terminal-green);
+        }
+
+        .log-timestamp {
+            color: var(--neon-cyan);
+            margin-right: 8px;
+            text-shadow: 0 0 3px var(--glow-cyan);
+        }
+
+        .log-agent {
+            color: var(--neon-yellow);
+            font-weight: 600;
+        }
+
+        .log-text {
+            color: var(--terminal-green);
+        }
+
+        .actions-panel {
+            grid-column: span 6;
+        }
+
+        .actions-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 12px;
+        }
+
+        .action-cmd {
+            background: rgba(0, 255, 65, 0.05);
+            border: 1px solid var(--terminal-green);
+            padding: 15px;
+            cursor: pointer;
+            transition: all 0.2s;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .action-cmd:hover {
+            background: rgba(0, 255, 65, 0.15);
+            box-shadow: 0 0 15px var(--glow-green);
+            transform: translateY(-2px);
+        }
+
+        .action-cmd::before {
+            content: '>';
+            position: absolute;
+            left: 8px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: var(--neon-cyan);
+            font-weight: 700;
+        }
+
+        .action-text {
+            font-size: 13px;
+            padding-left: 15px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .system-panel {
+            grid-column: span 6;
+        }
+
+        .status-monitors {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 15px;
+        }
+
+        .monitor {
+            background: rgba(0, 0, 0, 0.5);
+            border: 1px solid rgba(0, 255, 65, 0.3);
+            padding: 12px;
+        }
+
+        .monitor-name {
+            font-size: 11px;
+            color: var(--text-dim);
+            text-transform: uppercase;
+            margin-bottom: 8px;
+            letter-spacing: 1px;
+        }
+
+        .monitor-bar {
+            height: 8px;
+            background: rgba(0, 255, 65, 0.1);
+            border: 1px solid rgba(0, 255, 65, 0.3);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .monitor-fill {
+            height: 100%;
+            background: var(--terminal-green);
+            box-shadow: 0 0 10px var(--glow-green);
+            position: relative;
+        }
+
+        .monitor-fill::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.3), transparent);
+            animation: scan-line 2s linear infinite;
+        }
+
+        .monitor-value {
+            font-size: 20px;
+            font-weight: 700;
+            color: var(--terminal-green);
+            margin-top: 8px;
+            text-shadow: 0 0 5px var(--glow-green);
+        }
+
+        @media (max-width: 1200px) {
+            .agents-panel { grid-column: span 12; }
+            .activity-panel { grid-column: span 12; }
+        }
+
+        @media (max-width: 768px) {
+            .portfolio-value { font-size: 36px; }
+            .agents-grid { grid-template-columns: 1fr; }
+            .actions-grid { grid-template-columns: 1fr; }
+            .status-monitors { grid-template-columns: 1fr; }
+            .actions-panel, .system-panel { grid-column: span 12; }
+        }
+    </style>
+</head>
+<body>
+    <div class="scan-line"></div>
+    
+    <div class="container">
+        <header class="terminal-header">
+            <div class="terminal-prompt">
+                <span class="prompt-symbol">root@virtus:~$</span>
+                <span class="prompt-path">/mission-control/dashboard</span>
+                <span class="cursor"></span>
+            </div>
+            <h1 class="system-title">╔═══ VIRTUS MISSION CONTROL ═══╗</h1>
+            <div style="font-size: 11px; color: var(--text-dim); margin-top: 8px;">
+                SYSTEM ONLINE | AGENTS: 4 | STATUS: OPERATIONAL | UPTIME: 99.7%
+            </div>
+        </header>
+
+        <div class="portfolio-terminal">
+            <div class="portfolio-label">/// PORTFOLIO_VALUE_TOTAL</div>
+            <div class="portfolio-value">$2,473,892</div>
+            <div class="portfolio-change">
+                ▲ +12.4% (+$273,429) MONTHLY_GAIN | STATUS: EXCELLENT
+            </div>
+        </div>
+
+        <div class="grid">
+            <section class="panel agents-panel">
+                <div class="panel-header">
+                    <div class="panel-title">[[[ ACTIVE_SUBAGENTS ]]]</div>
+                    <div class="panel-status">4 ONLINE</div>
+                </div>
+                <div class="agents-grid">
+                    <div class="agent-terminal">
+                        <div class="agent-header">
+                            <div class="agent-icon pixel">PX</div>
+                            <div>
+                                <div class="agent-name">PIXEL</div>
+                                <div class="agent-role">CREATIVE_DIRECTOR</div>
+                            </div>
+                        </div>
+                        <div class="agent-status-line">
+                            <span class="status-indicator"></span>
+                            ONLINE • PROCESSING_TASK
+                        </div>
+                        <div class="agent-metrics">
+                            <div class="metric">
+                                <div class="metric-value">24</div>
+                                <div class="metric-label">TASKS</div>
+                            </div>
+                            <div class="metric">
+                                <div class="metric-value">98%</div>
+                                <div class="metric-label">ACCURACY</div>
+                            </div>
+                            <div class="metric">
+                                <div class="metric-value">2m</div>
+                                <div class="metric-label">ACTIVE</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="agent-terminal">
+                        <div class="agent-header">
+                            <div class="agent-icon meridian">MR</div>
+                            <div>
+                                <div class="agent-name">MERIDIAN</div>
+                                <div class="agent-role">DATA_ANALYST</div>
+                            </div>
+                        </div>
+                        <div class="agent-status-line">
+                            <span class="status-indicator"></span>
+                            ONLINE • IDLE_STATE
+                        </div>
+                        <div class="agent-metrics">
+                            <div class="metric">
+                                <div class="metric-value">156</div>
+                                <div class="metric-label">TASKS</div>
+                            </div>
+                            <div class="metric">
+                                <div class="metric-value">99%</div>
+                                <div class="metric-label">ACCURACY</div>
+                            </div>
+                            <div class="metric">
+                                <div class="metric-value">45m</div>
+                                <div class="metric-label">IDLE</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="agent-terminal">
+                        <div class="agent-header">
+                            <div class="agent-icon scout">SC</div>
+                            <div>
+                                <div class="agent-name">SCOUT</div>
+                                <div class="agent-role">RESEARCH_LEAD</div>
+                            </div>
+                        </div>
+                        <div class="agent-status-line">
+                            <span class="status-indicator"></span>
+                            ONLINE • RESEARCHING
+                        </div>
+                        <div class="agent-metrics">
+                            <div class="metric">
+                                <div class="metric-value">89</div>
+                                <div class="metric-label">TASKS</div>
+                            </div>
+                            <div class="metric">
+                                <div class="metric-value">96%</div>
+                                <div class="metric-label">ACCURACY</div>
+                            </div>
+                            <div class="metric">
+                                <div class="metric-value">18m</div>
+                                <div class="metric-label">ACTIVE</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="agent-terminal">
+                        <div class="agent-header">
+                            <div class="agent-icon aperture">AP</div>
+                            <div>
+                                <div class="agent-name">APERTURE</div>
+                                <div class="agent-role">VISION_SPECIALIST</div>
+                            </div>
+                        </div>
+                        <div class="agent-status-line">
+                            <span class="status-indicator"></span>
+                            ONLINE • ANALYZING
+                        </div>
+                        <div class="agent-metrics">
+                            <div class="metric">
+                                <div class="metric-value">67</div>
+                                <div class="metric-label">TASKS</div>
+                            </div>
+                            <div class="metric">
+                                <div class="metric-value">97%</div>
+                                <div class="metric-label">ACCURACY</div>
+                            </div>
+                            <div class="metric">
+                                <div class="metric-value">8m</div>
+                                <div class="metric-label">ACTIVE</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <section class="panel activity-panel">
+                <div class="panel-header">
+                    <div class="panel-title">[[[ ACTIVITY_LOG ]]]</div>
+                    <div class="panel-status">LIVE</div>
+                </div>
+                <div class="activity-log">
+                    <div class="log-entry">
+                        <span class="log-timestamp">[08:52:14]</span>
+                        <span class="log-agent">PIXEL</span>
+                        <span class="log-text">completed design_review.task</span>
+                    </div>
+                    <div class="log-entry">
+                        <span class="log-timestamp">[08:37:29]</span>
+                        <span class="log-agent">MERIDIAN</span>
+                        <span class="log-text">generated quarterly_report.pdf</span>
+                    </div>
+                    <div class="log-entry">
+                        <span class="log-timestamp">[07:52:41]</span>
+                        <span class="log-agent">SCOUT</span>
+                        <span class="log-text">discovered 3 new opportunities</span>
+                    </div>
+                    <div class="log-entry">
+                        <span class="log-timestamp">[06:52:18]</span>
+                        <span class="log-agent">APERTURE</span>
+                        <span class="log-text">processed 124 image_files</span>
+                    </div>
+                    <div class="log-entry">
+                        <span class="log-timestamp">[05:52:03]</span>
+                        <span class="log-agent">SYSTEM</span>
+                        <span class="log-text">portfolio_value +$12,450</span>
+                    </div>
+                    <div class="log-entry">
+                        <span class="log-timestamp">[05:12:56]</span>
+                        <span class="log-agent">SYSTEM</span>
+                        <span class="log-text">backup_completed: success</span>
+                    </div>
+                </div>
+            </section>
+
+            <section class="panel actions-panel">
+                <div class="panel-header">
+                    <div class="panel-title">[[[ QUICK_COMMANDS ]]]</div>
+                </div>
+                <div class="actions-grid">
+                    <div class="action-cmd">
+                        <div class="action-text">deploy_agent.sh</div>
+                    </div>
+                    <div class="action-cmd">
+                        <div class="action-text">generate_report.py</div>
+                    </div>
+                    <div class="action-cmd">
+                        <div class="action-text">config --edit</div>
+                    </div>
+                    <div class="action-cmd">
+                        <div class="action-text">alerts --view</div>
+                    </div>
+                </div>
+            </section>
+
+            <section class="panel system-panel">
+                <div class="panel-header">
+                    <div class="panel-title">[[[ SYSTEM_STATUS ]]]</div>
+                    <div class="panel-status">ALL SYSTEMS NOMINAL</div>
+                </div>
+                <div class="status-monitors">
+                    <div class="monitor">
+                        <div class="monitor-name">API_HEALTH</div>
+                        <div class="monitor-bar">
+                            <div class="monitor-fill" style="width: 98%"></div>
+                        </div>
+                        <div class="monitor-value">98%</div>
+                    </div>
+                    <div class="monitor">
+                        <div class="monitor-name">AGENT_UPTIME</div>
+                        <div class="monitor-bar">
+                            <div class="monitor-fill" style="width: 87%"></div>
+                        </div>
+                        <div class="monitor-value">87%</div>
+                    </div>
+                    <div class="monitor">
+                        <div class="monitor-name">PROCESSING_QUEUE</div>
+                        <div class="monitor-bar">
+                            <div class="monitor-fill" style="width: 92%"></div>
+                        </div>
+                        <div class="monitor-value">92%</div>
+                    </div>
+                    <div class="monitor">
+                        <div class="monitor-name">MEMORY_USAGE</div>
+                        <div class="monitor-bar">
+                            <div class="monitor-fill" style="width: 76%"></div>
+                        </div>
+                        <div class="monitor-value">76%</div>
+                    </div>
+                </div>
+            </section>
+        </div>
+    </div>
+</body>
+</html>
